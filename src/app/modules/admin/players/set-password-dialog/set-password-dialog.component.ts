@@ -66,26 +66,49 @@ export class SetPasswordDialogComponent implements OnInit, OnDestroy {
         this.isLoading = true;
 
         for (const user of this.usersWithPasswords) {
-            if (user.passwordControl.valid) {
-                try {
-                    const password = user.passwordControl.value;
-                    await this._facadeService.updateAccountInFirebase(user.Email, password).subscribe();
-                    user.status = '';
-                    this._facadeService.sendTransactionalEmail(user.Email, user.Name, password).subscribe();
-                    user.message = 'Password updated successfully.';
-                } catch (error) {
-                    user.status = 'error';
-                    user.message = `Failed to update password: ${error.message}`;
-                    this._logsService.log('Updating Player Password Failed in Set Password Dialog', 'ERROR', { playerId: user.id, error: error?.message });
-                    console.error(`Error updating password for ${user.Email}:`, error);
-                }
-            } else {
+            if (!user.Email) {
+                user.status = 'error';
+                user.message = 'No email on file for this player.';
+                continue;
+            }
+            if (!user.passwordControl.valid) {
                 user.status = 'error';
                 user.message = 'Invalid password.';
+                continue;
+            }
+
+            try {
+                // Existing accounts can only have their password changed through the
+                // Firebase Admin SDK (firebaseAdminSDK Hasura action, type "update").
+                // No email is sent — this only changes the password.
+                await this._facadeService.updateFirebaseUserPassword(user.Email, user.passwordControl.value);
+                user.status = 'success';
+                user.message = 'Password updated.';
+                this._logsService.log('Player Password updated in Set Password Dialog', 'INFO', { playerId: user.id });
+            } catch (error) {
+                user.status = 'error';
+                user.message = this.getErrorMessage(error);
+                this._logsService.log('Updating Player Password Failed in Set Password Dialog', 'ERROR', { playerId: user.id, error: user.message });
             }
         }
+
         this.isLoading = false;
-        this._logsService.log('Set Passwords processing completed in Set Password Dialog', 'INFO', { usersCount: this.usersWithPasswords.length, failedCount: this.usersWithPasswords.filter(u => u.status === 'error').length });
+
+        const failedCount = this.usersWithPasswords.filter(u => u.status === 'error').length;
+        const updatedCount = this.usersWithPasswords.filter(u => u.status === 'success').length;
+        this._snackBar.open(
+            failedCount
+                ? `${updatedCount} updated, ${failedCount} failed.`
+                : `Password updated for ${updatedCount} player${updatedCount === 1 ? '' : 's'}.`,
+            'Close',
+            { duration: 3000 }
+        );
+        this._logsService.log('Set Passwords processing completed in Set Password Dialog', 'INFO', { usersCount: this.usersWithPasswords.length, updatedCount, failedCount });
+    }
+
+    private getErrorMessage(error: any): string {
+        const serverMessage = error?.graphQLErrors?.[0]?.message || error?.message;
+        return serverMessage ? `Failed: ${serverMessage}` : 'Failed to update password. Please try again.';
     }
 
     onClose(): void {

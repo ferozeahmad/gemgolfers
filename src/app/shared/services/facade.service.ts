@@ -86,6 +86,9 @@ export class FacadeService {
   updateAccountInFirebase(email: string, password: string) {
     return this.playerService.updateUserInFireBase(email, password);
   }
+  updateFirebaseUserPassword(email: string, password: string): Promise<void> {
+    return this.playerService.updateFirebaseUserPassword(email, password);
+  }
   sendTransactionalEmail(email: string, name: string, password: string) {
     return this.playerService.sendTransactionalEmail(email, name, password);
   }

@@ -3,6 +3,7 @@ import { Apollo } from 'apollo-angular';
 import {
     Observable,
     catchError,
+    firstValueFrom,
     forkJoin,
     from,
     map,
@@ -722,6 +723,41 @@ export class PlayersService {
                     deleteApp(secondaryApp).catch(() => { });
                 });
         });
+    }
+
+    /**
+     * Changes the password of an EXISTING Firebase account through the
+     * firebaseAdminSDK Hasura action (type "update"). Rejects on failure.
+     */
+    async updateFirebaseUserPassword(email: string, password: string): Promise<void> {
+        const result: any = await firstValueFrom(
+            this.apollo.mutate({
+                mutation: Query.CreateAccountQL,
+                variables: {
+                    request: {
+                        userUids: [email],
+                        type: 'update',
+                        UsersData: {
+                            email: email,
+                            password: password,
+                            firstName: '',
+                            lastName: '',
+                            photoURL: '',
+                            newEmail: '',
+                        },
+                    },
+                },
+            })
+        );
+
+        // The handler always answers HTTP 200; failures come back as { status: false, data: <error> }.
+        const response = result?.data?.CreateFirebaseUsers;
+        if (response?.status === false || response?.status === 'false') {
+            const data = response?.data;
+            const message =
+                typeof data === 'string' ? data : data?.errorInfo?.message || data?.message;
+            throw new Error(message || 'Password update failed.');
+        }
     }
 
     sendTransactionalEmail(
