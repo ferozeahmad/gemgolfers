@@ -20,7 +20,7 @@ export interface Course {
     contacts?: CourseContact[] | null;
 }
 
-/** A contact person for a course (a course can have several). */
+/** A contact (name, phone, email) for a course. A course can have several. */
 export interface CourseContact {
     name: string;
     email: string;

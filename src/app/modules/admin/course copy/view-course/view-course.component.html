@@ -123,7 +123,9 @@
 
                 <!-- Address -->
                 <mat-form-field class="w-full">
-                    <mat-label class="text-md">Course Address</mat-label>
+                    <mat-label class="text-md"
+                        >Course Address (optional)</mat-label
+                    >
                     <textarea
                         matInput
                         rows="2"
@@ -140,12 +142,11 @@
                 <div class="mt-4 flex items-center justify-between">
                     <div>
                         <div class="text-md font-semibold text-gray-800">
-                            Contact people
+                            Contacts
                         </div>
                         <div class="text-sm text-gray-500">
-                            Add everyone who should be contacted about this
-                            course. Each contact needs a name and an email; the
-                            phone number is optional.
+                            Optional. Add everyone who should be contacted about
+                            this course, with a name, phone number and/or email.
                         </div>
                     </div>
                 </div>
@@ -164,7 +165,7 @@
                         >
                             <mat-form-field class="w-full">
                                 <mat-label class="text-md"
-                                    >Contact person</mat-label
+                                    >Contact name</mat-label
                                 >
                                 <input
                                     matInput
@@ -222,25 +223,6 @@
                                 ></mat-icon>
                             </button>
                         </div>
-
-                        <p
-                            *ngIf="
-                                contact.errors?.['nameRequired'] &&
-                                (contact.touched || contact.dirty)
-                            "
-                            class="text-sm text-red-600"
-                        >
-                            Enter the contact person's name.
-                        </p>
-                        <p
-                            *ngIf="
-                                contact.errors?.['emailRequired'] &&
-                                (contact.touched || contact.dirty)
-                            "
-                            class="text-sm text-red-600"
-                        >
-                            Enter the contact email.
-                        </p>
                     </div>
                 </div>
 

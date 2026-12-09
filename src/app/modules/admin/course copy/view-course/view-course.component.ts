@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { AbstractControl, FormArray, FormControl, FormGroup, ValidationErrors, Validators } from '@angular/forms';
+import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 // import { GoogleMap } from '@angular/google-maps';
 import { MatDialog } from '@angular/material/dialog';
 import { MatDrawer } from '@angular/material/sidenav';
@@ -634,29 +634,16 @@ export class ViewCourseComponent implements OnInit, OnDestroy {
     readonly maxContacts = 10;
 
     /**
-     * A row with anything filled in needs a name and an email (phone is optional);
-     * a fully empty row is ignored on save.
+     * Everything in the contact rows is optional (blank rows are simply ignored on save).
+     * The validators below only reject values that are filled in but malformed.
      */
-    private static contactRowValidator(group: AbstractControl): ValidationErrors | null {
-        const name = (group.get('name')?.value ?? '').trim();
-        const email = (group.get('email')?.value ?? '').trim();
-        const phone = (group.get('phone')?.value ?? '').trim();
-        if (!name && !email && !phone) { return null; }
-        if (!name) { return { nameRequired: true }; }
-        if (!email) { return { emailRequired: true }; }
-        return null;
-    }
-
     private createContactGroup(contact?: { name?: string; email?: string; phone?: string }): FormGroup {
-        return new FormGroup(
-            {
-                name: new FormControl(contact?.name ?? '', [Validators.maxLength(60)]),
-                // Digits with an optional leading +, spaces, dashes, dots and brackets (6-20 chars).
-                phone: new FormControl(contact?.phone ?? '', [Validators.pattern(/^\+?[0-9\s\-().]{6,20}$/)]),
-                email: new FormControl(contact?.email ?? '', [Validators.email, Validators.maxLength(100)]),
-            },
-            { validators: ViewCourseComponent.contactRowValidator }
-        );
+        return new FormGroup({
+            name: new FormControl(contact?.name ?? '', [Validators.maxLength(60)]),
+            // Digits with an optional leading +, spaces, dashes, dots and brackets (6-20 chars).
+            phone: new FormControl(contact?.phone ?? '', [Validators.pattern(/^\+?[0-9\s\-().]{6,20}$/)]),
+            email: new FormControl(contact?.email ?? '', [Validators.email, Validators.maxLength(100)]),
+        });
     }
 
     addContact(): void {
