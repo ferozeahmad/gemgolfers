@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { FormControl, FormGroup, Validators } from '@angular/forms';
+import { AbstractControl, FormArray, FormControl, FormGroup, ValidationErrors, Validators } from '@angular/forms';
 // import { GoogleMap } from '@angular/google-maps';
 import { MatDialog } from '@angular/material/dialog';
 import { MatDrawer } from '@angular/material/sidenav';
@@ -190,6 +190,9 @@ export class ViewCourseComponent implements OnInit, OnDestroy {
                 Validators.maxLength(30),
             ]),
             noOfHoles: new FormControl("18", [Validators.required]),
+            // Optional: older courses have no address/contacts yet and can add them by editing.
+            address: new FormControl("", [Validators.maxLength(250)]),
+            contacts: new FormArray([this.createContactGroup()]),
         });
 
         this.loggedInuser = this._localStorage.get(Constants.LOGGED_IN_USER);
@@ -221,6 +224,7 @@ export class ViewCourseComponent implements OnInit, OnDestroy {
             this.countrySelected(this.countryName);
             this.courseForm.get('city').setValue(this.cityName);
             this.courseForm.get('noOfHoles').setValue(this.NoOfHoles.toString());
+            await this.loadContactInfo();
 
             this.editForm = true;
             this.url = 'golfcourse.jpg';
@@ -536,6 +540,8 @@ export class ViewCourseComponent implements OnInit, OnDestroy {
         // this.logger.log('createCourse called', 'INFO');
         this.logger.log('Admin Click on Save Course in Course Details Page', "info", this.courseID);
         let playerFormValue = this.courseForm.getRawValue();
+        const address = (playerFormValue.address ?? '').trim() || null;
+        const contacts = this.getCleanContacts();
         let course = {
             id: UniqueIdGenerator.generate(),
             clubId: this._localStorage.isClubAdmin() ? this.loggedInuser.adminClubId : null,
@@ -547,6 +553,8 @@ export class ViewCourseComponent implements OnInit, OnDestroy {
             city: playerFormValue.city,
             createdBy: this.loggedInuser?.id,
             status: 'In Review',
+            address,
+            contacts,
         };
         const country = this.countries.find(country => country.name === course.country);
         //  this.getLatLng(country?.code ?? '');
@@ -563,10 +571,12 @@ export class ViewCourseComponent implements OnInit, OnDestroy {
                 cityGeonameId: 787878,
                 city: playerFormValue.city,
                 createdBy: this.loggedInuser?.id,
+                address,
+                contacts,
             };
 
             const isSuccess = <boolean>(
-                await this.facadeService.updateCourse(courses, []));
+                await this.facadeService.updateCourseDetails(courses));
             if (isSuccess) {
                 // this.logger.log('Course updated successfully', 'INFO', courses);
                 this.logger.log('Course updated successfully', "info", { id: courses.id, name: courses.name });
@@ -611,6 +621,70 @@ export class ViewCourseComponent implements OnInit, OnDestroy {
     get city() {
         // this.logger.log('Getting city', 'DEBUG');
         return this.courseForm.get("city");
+    }
+    get address() {
+        return this.courseForm.get("address");
+    }
+    get contacts(): FormArray {
+        return this.courseForm.get("contacts") as FormArray;
+    }
+
+    ////*******************************************************************ADDRESS & CONTACTS**************************************************************************************** */
+    readonly maxContacts = 10;
+
+    /** If one of name/email is filled the other one must be filled too; a fully empty row is ignored on save. */
+    private static contactRowValidator(group: AbstractControl): ValidationErrors | null {
+        const name = (group.get('name')?.value ?? '').trim();
+        const email = (group.get('email')?.value ?? '').trim();
+        if (name && !email) { return { emailRequired: true }; }
+        if (email && !name) { return { nameRequired: true }; }
+        return null;
+    }
+
+    private createContactGroup(contact?: { name?: string; email?: string }): FormGroup {
+        return new FormGroup(
+            {
+                name: new FormControl(contact?.name ?? '', [Validators.maxLength(60)]),
+                email: new FormControl(contact?.email ?? '', [Validators.email, Validators.maxLength(100)]),
+            },
+            { validators: ViewCourseComponent.contactRowValidator }
+        );
+    }
+
+    addContact(): void {
+        if (this.contacts.length >= this.maxContacts) { return; }
+        this.logger.log('Admin Click on Add Contact in Course Details Page', "info", this.courseID);
+        this.contacts.push(this.createContactGroup());
+    }
+
+    removeContact(index: number): void {
+        this.logger.log('Admin Click on Remove Contact in Course Details Page', "info", this.courseID);
+        if (this.contacts.length > 1) {
+            this.contacts.removeAt(index);
+        } else {
+            // Keep one (empty) row so the section never looks broken.
+            this.contacts.at(0).reset({ name: '', email: '' });
+        }
+        this.courseForm.markAsDirty();
+    }
+
+    /** Loads address + contacts of an existing course. Older courses simply have none yet. */
+    private async loadContactInfo(): Promise<void> {
+        const info = await this.facadeService.getCourseContactInfo(this.courseID);
+        if (!info) { return; }
+
+        this.courseForm.get('address').setValue(info.address ?? '');
+
+        const saved = Array.isArray(info.contacts) ? info.contacts : [];
+        this.contacts.clear();
+        (saved.length ? saved : [{}]).forEach((c: any) => this.contacts.push(this.createContactGroup(c)));
+    }
+
+    /** Contacts to save: trimmed, completely empty rows dropped. */
+    private getCleanContacts(): { name: string; email: string }[] {
+        return (this.contacts.getRawValue() as { name: string; email: string }[])
+            .map((c) => ({ name: (c.name ?? '').trim(), email: (c.email ?? '').trim() }))
+            .filter((c) => c.name || c.email);
     }
     /**
      * addIntialsTees

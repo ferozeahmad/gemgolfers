@@ -337,7 +337,11 @@ export class CoursesService {
                 countryGeonameId: 565656,
                 cityGeonameId: 787878,
                 createdBy: course.createdBy,
-                status: course.status
+                status: course.status,
+                // Only sent when the caller provides them, so screens that don't
+                // know about address/contacts keep inserting exactly as before.
+                ...(course.address !== undefined ? { address: course.address } : {}),
+                ...(course.contacts !== undefined ? { contacts: course.contacts } : {}),
               },
             ],
           },
@@ -376,6 +380,36 @@ export class CoursesService {
         );
     });
   }
+  /** Reads the address + contacts of a course. Resolves null if it can't be read. */
+  public getCourseContactInfo(id: string): Promise<{ address: string | null; contacts: any[] | null } | null> {
+    return new Promise((resolve) => {
+      this.apollo
+        .subscribe<any>({
+          query: Query.GetCourseContactInfo,
+          variables: { id },
+        })
+        .subscribe({
+          next: ({ data }) => resolve(data?.course?.[0] ?? null),
+          error: () => resolve(null),
+        });
+    });
+  }
+
+  /** Upserts a course INCLUDING address + contacts (the object must carry both). */
+  public updateCourseDetails(course: any): Promise<boolean> {
+    return new Promise((resolve) => {
+      this.apollo
+        .mutate<any>({
+          mutation: Query.UpdateCourseDetailsMutation,
+          variables: { course: [course] },
+        })
+        .subscribe({
+          next: () => resolve(true),
+          error: () => resolve(false),
+        });
+    });
+  }
+
   public updateCourseStatus(id: any): Promise<boolean> {
     //console.log(course.id);
 

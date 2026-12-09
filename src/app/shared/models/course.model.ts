@@ -15,7 +15,15 @@ export interface Course {
     nameForHoles1to9: string;
     nameForHoles10to18: string;
     nameForHoles19to27: string;
-    nameForHoles28to36: string
+    nameForHoles28to36: string;
+    address?: string | null;
+    contacts?: CourseContact[] | null;
+}
+
+/** A contact person for a course (a course can have several). */
+export interface CourseContact {
+    name: string;
+    email: string;
 }
 
 export interface CourseHoles {

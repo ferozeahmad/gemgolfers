@@ -226,6 +226,12 @@ export class FacadeService {
   updateCourse(course: any, holesToSave: any) {
     return this.courseService.updateCourse(course, holesToSave);
   }
+  getCourseContactInfo(id: string) {
+    return this.courseService.getCourseContactInfo(id);
+  }
+  updateCourseDetails(course: any) {
+    return this.courseService.updateCourseDetails(course);
+  }
   updateCourseStatus(id: any) {
     return this.courseService.updateCourseStatus(id);
   }

@@ -174,6 +174,50 @@ export const UpdateMutation = gql`
         }
     }
 `;
+/**
+ * Address + contact people of a course. Kept separate from GetCourseByID so
+ * other screens keep working even if a role has no permission on these columns.
+ */
+export const GetCourseContactInfo = gql`
+    query GetCourseContactInfo($id: String!) {
+        course(where: { id: { _eq: $id } }) {
+            id
+            address
+            contacts
+        }
+    }
+`;
+
+/**
+ * Same upsert as UpdateMutation (without holes) but ALSO writes address and
+ * contacts. Only use it with objects that always carry both fields — in an
+ * upsert a missing column in update_columns is overwritten with NULL.
+ */
+export const UpdateCourseDetailsMutation = gql`
+    mutation updateCourseDetails($course: [course_insert_input!]!) {
+        courseUpdateQli: insert_course(
+            objects: $course
+            on_conflict: {
+                constraint: course_pkey
+                update_columns: [
+                    name
+                    noOfHoles
+                    par
+                    courseRating
+                    slopeRating
+                    country
+                    city
+                    createdBy
+                    address
+                    contacts
+                ]
+            }
+        ) {
+            AffectedRowsQLi: affected_rows
+        }
+    }
+`;
+
 export const UpdateCourseStatus = gql`
     mutation UpdateCourseStatus($id: String!) {
         update_course(where: { id: { _eq: $id } }, _set: { status: "Active" }) {
