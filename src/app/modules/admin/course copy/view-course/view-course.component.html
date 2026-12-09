@@ -144,7 +144,8 @@
                         </div>
                         <div class="text-sm text-gray-500">
                             Add everyone who should be contacted about this
-                            course. Each contact needs a name and an email.
+                            course. Each contact needs a name and an email; the
+                            phone number is optional.
                         </div>
                     </div>
                 </div>
@@ -159,7 +160,7 @@
                         class="rounded-lg border border-gray-200 bg-gray-50 p-3"
                     >
                         <div
-                            class="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-x-4 items-start"
+                            class="grid grid-cols-1 md:grid-cols-[1fr_1fr_1.3fr_auto] gap-x-4 items-start"
                         >
                             <mat-form-field class="w-full">
                                 <mat-label class="text-md"
@@ -172,6 +173,23 @@
                                     placeholder="Full name"
                                     formControlName="name"
                                 />
+                            </mat-form-field>
+
+                            <mat-form-field class="w-full">
+                                <mat-label class="text-md"
+                                    >Phone number</mat-label
+                                >
+                                <input
+                                    matInput
+                                    type="tel"
+                                    maxlength="20"
+                                    placeholder="+92 300 1234567"
+                                    formControlName="phone"
+                                />
+                                <mat-error
+                                    *ngIf="contact.get('phone')?.hasError('pattern')"
+                                    >Enter a valid phone number</mat-error
+                                >
                             </mat-form-field>
 
                             <mat-form-field class="w-full">
@@ -212,7 +230,7 @@
                             "
                             class="text-sm text-red-600"
                         >
-                            Enter the contact person's name for this email.
+                            Enter the contact person's name.
                         </p>
                         <p
                             *ngIf="
@@ -221,7 +239,7 @@
                             "
                             class="text-sm text-red-600"
                         >
-                            Enter the contact email for this person.
+                            Enter the contact email.
                         </p>
                     </div>
                 </div>

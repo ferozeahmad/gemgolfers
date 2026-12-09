@@ -24,6 +24,8 @@ export interface Course {
 export interface CourseContact {
     name: string;
     email: string;
+    /** Optional; '' when not provided. Contacts saved before phone existed have no phone key. */
+    phone?: string;
 }
 
 export interface CourseHoles {

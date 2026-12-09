@@ -17,6 +17,7 @@ import { Observable, Subject, map, shareReplay, startWith } from 'rxjs';
 import * as XLSX from 'xlsx';
 import { read, utils } from 'xlsx';
 import { UserSessionModel } from 'app/shared/models/player.model';
+import { CourseContact } from 'app/shared/models/course.model';
 import { FuseConfirmationService } from '@fuse/services/confirmation';
 import { LogsService } from 'app/shared/services/logs.service';
 
@@ -632,19 +633,26 @@ export class ViewCourseComponent implements OnInit, OnDestroy {
     ////*******************************************************************ADDRESS & CONTACTS**************************************************************************************** */
     readonly maxContacts = 10;
 
-    /** If one of name/email is filled the other one must be filled too; a fully empty row is ignored on save. */
+    /**
+     * A row with anything filled in needs a name and an email (phone is optional);
+     * a fully empty row is ignored on save.
+     */
     private static contactRowValidator(group: AbstractControl): ValidationErrors | null {
         const name = (group.get('name')?.value ?? '').trim();
         const email = (group.get('email')?.value ?? '').trim();
-        if (name && !email) { return { emailRequired: true }; }
-        if (email && !name) { return { nameRequired: true }; }
+        const phone = (group.get('phone')?.value ?? '').trim();
+        if (!name && !email && !phone) { return null; }
+        if (!name) { return { nameRequired: true }; }
+        if (!email) { return { emailRequired: true }; }
         return null;
     }
 
-    private createContactGroup(contact?: { name?: string; email?: string }): FormGroup {
+    private createContactGroup(contact?: { name?: string; email?: string; phone?: string }): FormGroup {
         return new FormGroup(
             {
                 name: new FormControl(contact?.name ?? '', [Validators.maxLength(60)]),
+                // Digits with an optional leading +, spaces, dashes, dots and brackets (6-20 chars).
+                phone: new FormControl(contact?.phone ?? '', [Validators.pattern(/^\+?[0-9\s\-().]{6,20}$/)]),
                 email: new FormControl(contact?.email ?? '', [Validators.email, Validators.maxLength(100)]),
             },
             { validators: ViewCourseComponent.contactRowValidator }
@@ -663,7 +671,7 @@ export class ViewCourseComponent implements OnInit, OnDestroy {
             this.contacts.removeAt(index);
         } else {
             // Keep one (empty) row so the section never looks broken.
-            this.contacts.at(0).reset({ name: '', email: '' });
+            this.contacts.at(0).reset({ name: '', phone: '', email: '' });
         }
         this.courseForm.markAsDirty();
     }
@@ -681,10 +689,14 @@ export class ViewCourseComponent implements OnInit, OnDestroy {
     }
 
     /** Contacts to save: trimmed, completely empty rows dropped. */
-    private getCleanContacts(): { name: string; email: string }[] {
-        return (this.contacts.getRawValue() as { name: string; email: string }[])
-            .map((c) => ({ name: (c.name ?? '').trim(), email: (c.email ?? '').trim() }))
-            .filter((c) => c.name || c.email);
+    private getCleanContacts(): CourseContact[] {
+        return (this.contacts.getRawValue() as Partial<CourseContact>[])
+            .map((c) => ({
+                name: (c.name ?? '').trim(),
+                phone: (c.phone ?? '').trim(),
+                email: (c.email ?? '').trim(),
+            }))
+            .filter((c) => c.name || c.email || c.phone);
     }
     /**
      * addIntialsTees
