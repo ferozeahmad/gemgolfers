@@ -16,6 +16,8 @@ export interface Course {
     nameForHoles10to18: string;
     nameForHoles19to27: string;
     nameForHoles28to36: string;
+    /** 'Active' (confirmed), 'In Review' or 'In Complete'. */
+    status?: string;
     address?: string | null;
     contacts?: CourseContact[] | null;
 }
@@ -26,6 +28,14 @@ export interface CourseContact {
     email: string;
     /** Optional; '' when not provided. Contacts saved before phone existed have no phone key. */
     phone?: string;
+}
+
+/** Result of the pre-delete check of a course. */
+export interface CourseDeleteInfo {
+    /** Human readable list of what still uses the course; empty = safe to delete. */
+    usedBy: string[];
+    holeIds: string[];
+    holeSetIds: string[];
 }
 
 export interface CourseHoles {

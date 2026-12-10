@@ -232,6 +232,12 @@ export class FacadeService {
   updateCourseDetails(course: any) {
     return this.courseService.updateCourseDetails(course);
   }
+  getCourseDeleteInfo(id: string) {
+    return this.courseService.getCourseDeleteInfo(id);
+  }
+  deleteCourse(id: string) {
+    return this.courseService.deleteCourse(id);
+  }
   updateCourseStatus(id: any) {
     return this.courseService.updateCourseStatus(id);
   }

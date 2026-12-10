@@ -218,6 +218,88 @@ export const UpdateCourseDetailsMutation = gql`
     }
 `;
 
+/**
+ * Everything needed before deleting a course: whether anything with history
+ * still points at it (any hit blocks the delete), and the ids of its own holes
+ * and hole sets.
+ */
+export const GetCourseDeleteInfo = gql`
+    query GetCourseDeleteInfo(
+        $tournaments: tournament_bool_exp!
+        $roundCourses: tournament_round_course_bool_exp!
+        $flights: flight_bool_exp!
+        $scores: score_bool_exp!
+        $bookings: tee_time_booking_bool_exp!
+        $schedules: club_schedule_bool_exp!
+        $holes: hole_bool_exp!
+        $holeSets: course_hole_sets_bool_exp!
+    ) {
+        tournament(where: $tournaments, limit: 5) {
+            id
+            title
+        }
+        tournament_round_course(where: $roundCourses, limit: 1) {
+            tournamentId
+        }
+        flight(where: $flights, limit: 1) {
+            id
+        }
+        score(where: $scores, limit: 1) {
+            grossScore
+        }
+        tee_time_booking(where: $bookings, limit: 1) {
+            id
+        }
+        club_schedule(where: $schedules, limit: 1) {
+            id
+        }
+        hole(where: $holes) {
+            id
+        }
+        course_hole_sets(where: $holeSets) {
+            id
+        }
+    }
+`;
+
+/**
+ * Deletes a course and its own setup data. Hasura runs all of these in ONE
+ * transaction, in this order (children first), so it is all or nothing.
+ */
+export const DeleteCourseMutation = gql`
+    mutation DeleteCourse(
+        $hazards: hole_hazards_bool_exp!
+        $teeMeta: hole_tee_meta_bool_exp!
+        $holes: hole_bool_exp!
+        $ratings: course_rating_bool_exp!
+        $tees: course_tees_bool_exp!
+        $holeSets: course_hole_sets_bool_exp!
+        $course: course_bool_exp!
+    ) {
+        delete_hole_hazards(where: $hazards) {
+            affected_rows
+        }
+        delete_hole_tee_meta(where: $teeMeta) {
+            affected_rows
+        }
+        delete_hole(where: $holes) {
+            affected_rows
+        }
+        delete_course_rating(where: $ratings) {
+            affected_rows
+        }
+        delete_course_tees(where: $tees) {
+            affected_rows
+        }
+        delete_course_hole_sets(where: $holeSets) {
+            affected_rows
+        }
+        delete_course(where: $course) {
+            affected_rows
+        }
+    }
+`;
+
 export const UpdateCourseStatus = gql`
     mutation UpdateCourseStatus($id: String!) {
         update_course(where: { id: { _eq: $id } }, _set: { status: "Active" }) {

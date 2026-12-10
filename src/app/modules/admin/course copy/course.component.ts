@@ -15,7 +15,7 @@ import {
   Constants,
   General,
 } from "app/shared/classes/general";
-import { of } from "rxjs";
+import { firstValueFrom, of } from "rxjs";
 import { read, utils } from "xlsx";
 import { LogsService } from "app/shared/services/logs.service";
 import { Course } from "app/shared/models/course.model";
@@ -45,6 +45,17 @@ export class CourseComponent implements OnInit {
   ];
   courseData: any;
   public loggedInuser: UserSessionModel;
+  /** Id of the course currently being checked / deleted (blocks double clicks). */
+  deletingId: string | null = null;
+
+  /** Status picked with the count buttons; null = all courses. */
+  statusFilter: string | null = null;
+  private searchTerm = '';
+
+  /** Number of loaded courses with the given status (ignores the search box). */
+  countByStatus(status: string): number {
+    return this.Courses?.filter((c) => c.status === status).length ?? 0;
+  }
   constructor(
     private location: Router,
     private route: ActivatedRoute,
@@ -73,8 +84,13 @@ export class CourseComponent implements OnInit {
     this.logger.log('Getting Courses Data Successful', "info", this.Courses?.length);
     //console.log(this.Courses)
     this.dataSource = new MatTableDataSource(this.Courses);
+    const matchesText = this.dataSource.filterPredicate;
+    this.dataSource.filterPredicate = (course) =>
+      (!this.statusFilter || course.status === this.statusFilter) &&
+      (!this.searchTerm || matchesText(course, this.searchTerm));
     this.dataSource.paginator = this.paginator;
     this.dataSource.sort = this.sort;
+    this.applyFilters();
   }
 
 
@@ -84,18 +100,66 @@ export class CourseComponent implements OnInit {
   };
 
   applyFilter(filterValue: string) {
-    filterValue = filterValue.trim(); // Remove whitespace
-    filterValue = filterValue.toLowerCase(); // Datasource defaults to lowercase matches
-    this.dataSource.filter = filterValue;
+    this.searchTerm = filterValue.trim().toLowerCase();
+    this.applyFilters();
+  }
 
-    if (this.dataSource.paginator) {
-      this.dataSource.paginator.firstPage();
-    }
+  /** Count button clicked: show that status only; clicking it again shows all. */
+  filterByStatus(status: string | null): void {
+    this.statusFilter = this.statusFilter === status ? null : status;
+    this.logger.log('Admin filters Courses by status', "info", this.statusFilter ?? 'All');
+    this.applyFilters();
+  }
+
+  private applyFilters(): void {
+    if (!this.dataSource) { return; } // still loading
+    // An empty string switches filtering off; any other value re-runs the predicate.
+    this.dataSource.filter = this.statusFilter || this.searchTerm ? `${this.statusFilter ?? ''}|${this.searchTerm}` : '';
+    this.dataSource.paginator?.firstPage();
   }
 
   createCourse() {
     this.logger.log('Admin Click on Create Course in Courses Page', "info");
     this.location.navigate(['/courses2/add']);
+  }
+
+  /** Super admin only: delete a course and its setup data, unless it has been played/booked. */
+  async deleteCourse(course: Course): Promise<void> {
+    if (!this._localStorage.isSuperAdmin() || this.deletingId) { return; }
+    this.logger.log('Admin Click on Delete Course in Courses Page', "info", { id: course.id, name: course.name });
+    this.deletingId = course.id;
+
+    try {
+      const { usedBy } = await this.facadeService.getCourseDeleteInfo(course.id);
+      if (usedBy.length) {
+        this.logger.log('Course delete blocked: course is in use', "warn", { id: course.id, usedBy });
+        this._fuseConfirmationService.open({
+          title: `"${course.name}" can't be deleted`,
+          message: `It is used by ${usedBy.join(', ')}. Deleting it would remove that history.`,
+          actions: { confirm: { label: 'OK', color: 'primary' }, cancel: { show: false } },
+        });
+        return;
+      }
+
+      const confirmation = this._fuseConfirmationService.open({
+        title: 'Delete course',
+        message: `Permanently delete "${course.name}" with all its holes, hazards, tees, hole sets and ratings? This cannot be undone.`,
+        actions: { confirm: { label: 'Delete', color: 'warn' }, cancel: { label: 'Cancel' } },
+      });
+      if (await firstValueFrom(confirmation.afterClosed()) !== 'confirmed') { return; }
+
+      await this.facadeService.deleteCourse(course.id);
+      this.logger.log('Course deleted successfully', "info", { id: course.id, name: course.name });
+
+      this.Courses = this.dataSource.data.filter((c) => c.id !== course.id);
+      this.dataSource.data = this.Courses;
+      this.snackBar.open('Course deleted.', 'x', { duration: 4000 });
+    } catch (error) {
+      this.logger.log('Deleting Course Failed', "error", { id: course.id, error: error?.message });
+      this.snackBar.open(`Course not deleted: ${error?.message ?? 'please try again.'}`, 'x', { duration: 8000 });
+    } finally {
+      this.deletingId = null;
+    }
   }
 
   compelteCourse(id) {
@@ -130,6 +194,7 @@ export class CourseComponent implements OnInit {
                 return course;
               }
             });
+            this.Courses = this.dataSource.data;
             this.dataSource._updateChangeSubscription();
             // Optional: Refresh paginator if necessary
             //this.dataSource.paginator?.firstPage();

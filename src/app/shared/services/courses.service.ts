@@ -1,7 +1,7 @@
 import { Injectable } from "@angular/core";
 import { Apollo } from "apollo-angular";
-import { Observable } from "rxjs";
-import { Course, CourseHoles } from "../models/course.model";
+import { Observable, firstValueFrom } from "rxjs";
+import { Course, CourseDeleteInfo, CourseHoles } from "../models/course.model";
 import * as Query from "../GraphQL/course.gql";
 import { map } from "rxjs/operators";
 //import { promise } from "protractor";
@@ -408,6 +408,77 @@ export class CoursesService {
           error: () => resolve(false),
         });
     });
+  }
+
+  /**
+   * What is still using a course, plus the ids of its holes / hole sets.
+   * Rejects if any of it can't be read, so a delete never runs on a partial check.
+   */
+  public async getCourseDeleteInfo(id: string): Promise<CourseDeleteInfo> {
+    const byCourseId = { courseId: { _eq: id } };
+    const { data } = await firstValueFrom(
+      this.apollo.query<any>({
+        query: Query.GetCourseDeleteInfo,
+        fetchPolicy: "network-only",
+        variables: {
+          tournaments: byCourseId,
+          roundCourses: byCourseId,
+          flights: byCourseId,
+          scores: { hole: byCourseId },
+          bookings: byCourseId,
+          schedules: byCourseId,
+          holes: byCourseId,
+          holeSets: byCourseId,
+        },
+      })
+    );
+
+    const usedBy: string[] = [];
+    if (data.tournament.length || data.tournament_round_course.length) {
+      const titles = data.tournament.map((t: any) => t.title).filter(Boolean);
+      usedBy.push(titles.length ? `tournaments (${titles.join(", ")})` : "tournaments");
+    }
+    if (data.flight.length) { usedBy.push("rounds / flights"); }
+    if (data.score.length) { usedBy.push("player scores"); }
+    if (data.tee_time_booking.length) { usedBy.push("tee time bookings"); }
+    if (data.club_schedule.length) { usedBy.push("club schedule entries"); }
+
+    return {
+      usedBy,
+      holeIds: data.hole.map((h: any) => h.id),
+      holeSetIds: data.course_hole_sets.map((s: any) => s.id),
+    };
+  }
+
+  /** Deletes the course with its holes, hazards, tee data, hole sets, tees and ratings. */
+  public async deleteCourse(id: string): Promise<void> {
+    // Re-checked here so something added after the confirmation can't be orphaned.
+    const info = await this.getCourseDeleteInfo(id);
+    if (info.usedBy.length) {
+      throw new Error(`This course is used by ${info.usedBy.join(", ")}.`);
+    }
+
+    const byCourseId = { courseId: { _eq: id } };
+    const ownHole = { _in: info.holeIds };
+    const result = await firstValueFrom(
+      this.apollo.mutate<any>({
+        mutation: Query.DeleteCourseMutation,
+        variables: {
+          hazards: { holeId: ownHole },
+          teeMeta: { _or: [{ course_id: { _eq: id } }, { hole_id: ownHole }] },
+          holes: { _or: [byCourseId, { holeSetId: { _in: info.holeSetIds } }] },
+          ratings: byCourseId,
+          tees: { course_id: { _eq: id } },
+          holeSets: byCourseId,
+          course: { id: { _eq: id } },
+        },
+      })
+    );
+
+    // 0 rows means the role isn't allowed to delete this course (row permission).
+    if (!result.data?.delete_course?.affected_rows) {
+      throw new Error("The course was not deleted. Check the delete permission in Hasura.");
+    }
   }
 
   public updateCourseStatus(id: any): Promise<boolean> {

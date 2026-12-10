@@ -40,7 +40,31 @@
                                 <div>
                                     <div class="mr-4 text-lg font-medium tracking-tight leading-6 truncate">Courses
                                     </div>
-                                    <div class="text-secondary font-medium">Total {{this.Courses.length}}
+                                    <div class="flex flex-wrap items-center gap-2 mt-2 text-sm font-semibold">
+                                        <button type="button" (click)="filterByStatus(null)"
+                                            [attr.aria-pressed]="statusFilter === null"
+                                            class="px-3 py-1 rounded-full cursor-pointer transition-colors"
+                                            [ngClass]="statusFilter === null
+                                                ? 'bg-gray-700 text-white'
+                                                : 'bg-gray-200 text-gray-800 hover:bg-gray-300'">
+                                            Total {{ Courses?.length || 0 }}
+                                        </button>
+                                        <button type="button" (click)="filterByStatus('Active')"
+                                            [attr.aria-pressed]="statusFilter === 'Active'"
+                                            class="px-3 py-1 rounded-full cursor-pointer transition-colors"
+                                            [ngClass]="statusFilter === 'Active'
+                                                ? 'bg-green-600 text-white'
+                                                : 'bg-green-200 text-green-800 hover:bg-green-300'">
+                                            Confirmed {{ countByStatus('Active') }}
+                                        </button>
+                                        <button type="button" (click)="filterByStatus('In Review')"
+                                            [attr.aria-pressed]="statusFilter === 'In Review'"
+                                            class="px-3 py-1 rounded-full cursor-pointer transition-colors"
+                                            [ngClass]="statusFilter === 'In Review'
+                                                ? 'bg-red-600 text-white'
+                                                : 'bg-red-200 text-red-800 hover:bg-red-300'">
+                                            In Review {{ countByStatus('In Review') }}
+                                        </button>
                                     </div>
                                 </div>
                                 <div class="flex flex-row justify-between items-center">
@@ -177,12 +201,16 @@
                                                             color="primary"></mat-icon>
                                                     </button>
                                                 </span>
-                                                <!--<span class="font-medium ml-1 whitespace-nowrap">
-                                                <button (click)="deleteUser(account)" [matTooltip]="'Delete User'">
-                                                    <mat-icon class="icon-size-7" [svgIcon]="'heroicons_solid:delete'"
-                                                        color="warn"></mat-icon>
-                                                </button>
-                                            </span> -->
+                                                <span *ngIf="this._localStorage.isSuperAdmin()"
+                                                    class="font-medium ml-1 whitespace-nowrap">
+                                                    <button type="button" (click)="deleteCourse(course)"
+                                                        [disabled]="deletingId !== null"
+                                                        [class.opacity-40]="deletingId === course.id"
+                                                        [matTooltip]="'Delete Course'" aria-label="Delete course">
+                                                        <mat-icon [svgIcon]="'heroicons_outline:trash'"
+                                                            color="warn"></mat-icon>
+                                                    </button>
+                                                </span>
                                             </div>
                                         </td>
                                     </ng-container>
@@ -197,6 +225,12 @@
 
                                     <ng-container>
                                         <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+                                        <tr class="mat-row" *matNoDataRow>
+                                            <td class="mat-cell py-8 text-center text-secondary"
+                                                [attr.colspan]="displayedColumns.length">
+                                                No courses to show.
+                                            </td>
+                                        </tr>
                                         <tr class="order-row h-16" mat-row
                                             *matRowDef="let row; columns: displayedColumns;">
                                         </tr>
